@@ -3,63 +3,246 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PokeMemory Login</title>
+    <title>PokeMemory Funcional</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            background-color: #f4f4f4;
+            padding: 20px;
+        }
+
+        /* Estilos de las secciones */
+        .hidden { display: none; }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Estilos del Tablero */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* 4 columnas por defecto */
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: center;
+        }
+
+        /* Estilos de la Carta */
+        .card {
+            background-color: #ffcc00; /* Color "dorso" de la carta */
+            height: 120px;
+            width: 100%;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 2px solid #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            transition: transform 0.2s;
+        }
+
+        .card:hover { transform: scale(1.05); }
+
+        /* Estado cuando la carta está descubierta */
+        .card.flipped {
+            background-color: #ffffff;
+            cursor: default;
+        }
+
+        .card img {
+            width: 90%;
+            height: 90%;
+            object-fit: contain;
+            display: none; /* Oculta la imagen por defecto */
+        }
+
+        .card.flipped img {
+            display: block; /* Muestra la imagen cuando está girada */
+        }
+    </style>
 </head>
 <body>
-    <h1>PokeMemory Login</h1>
 
-    <div>
-        <label>Nombre: <input type="text" id="name"></label>
-        <label>Email: <input type="text" id="email"></label>
-        <button id="btn-login">Entrar</button>
-    </div>
+    <div class="container">
+        <h1>PokeMemory</h1>
 
-    <br>
+        <div id="login-screen">
+            <h3>Iniciar Sesión</h3>
+            <input type="text" id="name" placeholder="Tu Nombre">
+            <input type="email" id="email" placeholder="Tu Email">
+            <br><br>
+            <button id="btn-login">Entrar</button>
+        </div>
 
-    <div>
-        <button>Logout</button>
-    </div>
-    <br>
-    <div>
-        <input type="text" placeholder="Nº Cartas">
-        <button>Jugar</button>
+        <div id="game-controls" class="hidden">
+            <h3 id="welcome-msg"></h3>
+            <label>Nº de Cartas (Par): <input type="number" id="num-cards" value="8" min="2" max="20" step="2"></label>
+            <button id="btn-play">¡Jugar!</button>
+            <button id="btn-logout" style="background-color: #ff6666;">Salir</button>
+        </div>
+
+        <div id="game-area" class="hidden">
+            <p>Intentos: <span id="attempts">0</span></p>
+            <div id="game-board"></div>
+            <br>
+            <button id="btn-reset">Reiniciar Partida</button>
+        </div>
     </div>
 
     <script>
-        const btnLogin = document.getElementById('btn-login');
+        // --- VARIABLES DE ESTADO ---
+        let flippedCards = []; // Guarda las 2 cartas que estás levantando
+        let matchedPairs = 0;  // Contador de parejas encontradas
+        let totalPairs = 0;    // Total de parejas a encontrar
+        let attempts = 0;      // Contador de clicks
 
-        btnLogin.addEventListener('click', async () => {
-            // 1. Obtener valores de los inputs
+        // --- REFERENCIAS DOM ---
+        const loginScreen = document.getElementById('login-screen');
+        const gameControls = document.getElementById('game-controls');
+        const gameArea = document.getElementById('game-area');
+        const gameBoard = document.getElementById('game-board');
+        const welcomeMsg = document.getElementById('welcome-msg');
+        const attemptsDisplay = document.getElementById('attempts');
+
+        // --- 1. LÓGICA DE LOGIN ---
+        document.getElementById('btn-login').addEventListener('click', async () => {
             const name = document.getElementById('name').value;
             const email = document.getElementById('email').value;
 
-            if (!name || !email) {
-                alert('Por favor, escribe nombre y email.');
-                return;
-            }
+            if (!name || !email) return alert("Rellena los datos");
 
-            // 2. Enviar datos al servidor (Backend)
             try {
-                const response = await fetch('/users', {
+                // Guardamos usuario en backend (si el servidor está encendido)
+                await fetch('/users', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ name: name, email: email })
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email })
                 });
 
-                // 3. Respuesta del servidor
-                if (response.ok) {
-                    const data = await response.json();
-                    alert('¡Login Exitoso! Usuario creado con ID: ' + data.id);
-                } else {
-                    alert('Error al intentar entrar.');
-                }
-            } catch (error) {
-                console.error('Error:', error);
-                alert('No se pudo conectar con el servidor.');
+                // Cambio de pantalla
+                welcomeMsg.innerText = `Hola, ${name}`;
+                loginScreen.classList.add('hidden');
+                gameControls.classList.remove('hidden');
+
+            } catch (e) {
+                alert("Error: Asegúrate de que 'npm run dev' está funcionando.");
             }
         });
+
+        // --- 2. LÓGICA DE INICIO DE JUEGO ---
+        document.getElementById('btn-play').addEventListener('click', () => {
+            let num = parseInt(document.getElementById('num-cards').value);
+
+            // Forzar que sea número par
+            if (num % 2 !== 0) num++;
+
+            startGame(num);
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            // Reiniciar con el mismo número de cartas
+            startGame(document.querySelectorAll('.card').length);
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            location.reload(); // Recargar página para salir
+        });
+
+        // --- 3. MOTOR DEL JUEGO ---
+        function startGame(numCards) {
+            // Resetear variables
+            gameControls.classList.add('hidden');
+            gameArea.classList.remove('hidden');
+            gameBoard.innerHTML = '';
+            flippedCards = [];
+            matchedPairs = 0;
+            attempts = 0;
+            attemptsDisplay.innerText = 0;
+            totalPairs = numCards / 2;
+
+            // 1. Elegir Pokemon al azar
+            // Generamos IDs aleatorios entre 1 y 150 (Gen 1)
+            const cardValues = [];
+            for(let i=0; i < totalPairs; i++) {
+                const randomId = Math.floor(Math.random() * 150) + 1;
+                // Añadimos la pareja (dos veces el mismo ID)
+                cardValues.push(randomId);
+                cardValues.push(randomId);
+            }
+
+            // 2. Barajar (Shuffle)
+            cardValues.sort(() => Math.random() - 0.5);
+
+            // 3. Ajustar rejilla CSS según número de cartas
+            // Si hay muchas cartas, ponemos más columnas
+            gameBoard.style.gridTemplateColumns = `repeat(${Math.ceil(Math.sqrt(numCards))}, 1fr)`;
+
+            // 4. Crear las cartas en el HTML
+            cardValues.forEach(pokemonId => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.id = pokemonId; // Guardamos el ID en secreto
+
+                // Imagen (usamos la API oficial de imagenes de Pokemon)
+                const img = document.createElement('img');
+                img.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemonId}.png`;
+                card.appendChild(img);
+
+                // Evento de Click
+                card.addEventListener('click', () => handleCardClick(card));
+
+                gameBoard.appendChild(card);
+            });
+        }
+
+        // --- 4. MANEJO DE CLICKS ---
+        function handleCardClick(card) {
+            // Si ya hay 2 levantadas, o la carta ya está girada, ignorar click
+            if (flippedCards.length >= 2 || card.classList.contains('flipped')) return;
+
+            // 1. Girar carta
+            card.classList.add('flipped');
+            flippedCards.push(card);
+
+            // 2. Si es la segunda carta, comprobar pareja
+            if (flippedCards.length === 2) {
+                attempts++;
+                attemptsDisplay.innerText = attempts;
+                checkForMatch();
+            }
+        }
+
+        function checkForMatch() {
+            const card1 = flippedCards[0];
+            const card2 = flippedCards[1];
+
+            // Comparamos los IDs secretos
+            if (card1.dataset.id === card2.dataset.id) {
+                // ¡Pareja encontrada!
+                matchedPairs++;
+                flippedCards = []; // Limpiamos la mano
+
+                // Verificar victoria
+                if (matchedPairs === totalPairs) {
+                    setTimeout(() => alert(`¡Ganaste en ${attempts} intentos!`), 500);
+                }
+            } else {
+                // No son iguales: Esperar 1 segundo y volver a girar
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = []; // Limpiamos la mano
+                }, 1000);
+            }
+        }
     </script>
 </body>
 </html>
