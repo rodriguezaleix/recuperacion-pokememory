@@ -1,13 +1,30 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>vite-project</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<!DOCTYPE html>
+<html lang="es">
+<body>
+  <div id="app">
+    <div id="login-container">
+      <form id="user-form"> <h2>PokeMemory Login</h2>
+        <label>Nombre: <input type="text" id="username" required></label> <label>Email: <input type="email" id="email" required></label> <button type="submit">Entrar</button> </form>
+    </div>
+
+    <div id="game" class="hidden"> <button id="logout-btn">Logout</button> <div class="main-layout">
+        <section class="left-panel">
+          <form id="game-form"> <input type="number" id="cards-number" placeholder="Nº Cartas" required> <button type="submit" id="play-btn">Jugar</button> </form>
+
+          <div id="timer"></div> <div id="game-board"></div> </section>
+
+        <section class="right-panel">
+          <div id="ranking"> </div>
+        </section>
+      </div>
+    </div>
+
+    <dialog id="modal"> <p id="modal-msg"></p>
+      <button id="close-modal">Cerrar</button>
+    </dialog>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+
 </html>
