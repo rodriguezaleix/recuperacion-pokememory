@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokeMemory Login</title>
+</head>
+<body>
+    <h1>PokeMemory Login</h1>
+
+    <div>
+        <label>Nombre: <input type="text" id="name"></label>
+        <label>Email: <input type="text" id="email"></label>
+        <button id="btn-login">Entrar</button>
+    </div>
+
+    <br>
+
+    <div>
+        <button>Logout</button>
+    </div>
+    <br>
+    <div>
+        <input type="text" placeholder="Nº Cartas">
+        <button>Jugar</button>
+    </div>
+
+    <script>
+        const btnLogin = document.getElementById('btn-login');
+
+        btnLogin.addEventListener('click', async () => {
+            // 1. Obtener valores de los inputs
+            const name = document.getElementById('name').value;
+            const email = document.getElementById('email').value;
+
+            if (!name || !email) {
+                alert('Por favor, escribe nombre y email.');
+                return;
+            }
+
+            // 2. Enviar datos al servidor (Backend)
+            try {
+                const response = await fetch('/users', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name: name, email: email })
+                });
+
+                // 3. Respuesta del servidor
+                if (response.ok) {
+                    const data = await response.json();
+                    alert('¡Login Exitoso! Usuario creado con ID: ' + data.id);
+                } else {
+                    alert('Error al intentar entrar.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('No se pudo conectar con el servidor.');
+            }
+        });
+    </script>
+</body>
+</html>
