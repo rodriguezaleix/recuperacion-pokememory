@@ -3,46 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PokeMemory Pro</title>
+    <title>PokeMemory Examen</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #2c3e50; color: white; text-align: center; margin: 0; padding: 20px; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: #2c3e50; color: white; text-align: center; padding: 20px; }
         .hidden { display: none !important; }
-
-        /* Contenedor principal */
-        .container { background-color: #34495e; max-width: 800px; margin: 0 auto; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        .container { background-color: #34495e; max-width: 800px; margin: 0 auto; padding: 20px; border-radius: 15px; }
 
         input, button { padding: 10px; margin: 5px; border-radius: 5px; border: none; font-size: 16px; }
-        button { cursor: pointer; background-color: #27ae60; color: white; font-weight: bold; transition: transform 0.1s; }
+        button { cursor: pointer; background-color: #27ae60; color: white; font-weight: bold; }
         button:hover { transform: scale(1.05); }
         button.cancel { background-color: #c0392b; }
         input { color: #333; }
 
-        /* Tablero Simétrico */
-        #game-board {
-            display: grid;
-            gap: 15px;
-            margin-top: 20px;
-            justify-content: center;
-            /* La magia de la simetría se ajustará con JS */
-        }
-
+        /* Estilos del Tablero */
+        #game-board { display: grid; gap: 10px; margin-top: 20px; justify-content: center; }
         .card {
-            background-color: #f1c40f;
-            width: 100px; /* Tamaño fijo para asegurar simetría */
-            height: 140px;
-            border-radius: 10px;
-            cursor: pointer;
-            display: flex;
-            align-items: center; justify-content: center;
-            border: 4px solid #fff;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            background-color: #f1c40f; width: 90px; height: 120px; border-radius: 8px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            border: 3px solid #fff; transition: transform 0.2s;
         }
-
-        .card.flipped { background-color: white; cursor: default; transform: rotateY(180deg); transition: 0.5s; }
-        .card img { width: 90%; height: 90%; object-fit: contain; display: none; }
+        .card.flipped { background-color: white; cursor: default; transform: rotateY(180deg); }
+        .card img { width: 85%; height: 85%; object-fit: contain; display: none; }
         .card.flipped img { display: block; }
 
-        #record-display { color: #f39c12; font-weight: bold; margin-top: 10px; font-size: 1.2em; }
+        /* Panel de info */
+        .info-panel { display: flex; justify-content: space-around; font-size: 1.2rem; margin-bottom: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 10px;}
     </style>
 </head>
 <body>
@@ -51,43 +36,47 @@
         <h1>🎴 PokeMemory</h1>
 
         <div id="screen-login">
-            <h3>Login de Jugador</h3>
-            <input type="text" id="login-name" placeholder="Nombre">
-            <input type="email" id="login-email" placeholder="Email (para guardar récords)">
+            <h3>Registro de Usuario</h3>
+            <p>Introduce tus datos para acceder</p>
+            <input type="text" id="login-name" placeholder="Nombre de usuario">
+            <input type="email" id="login-email" placeholder="Correo electrónico">
             <br><br>
-            <button id="btn-login">ENTRAR</button>
+            <button id="btn-login">Registrar / Entrar</button>
         </div>
 
         <div id="screen-menu" class="hidden">
             <h2 id="welcome-msg"></h2>
 
-            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px;">
-                <label>Número de cartas (Solo Pares):</label>
-                <input type="number" id="num-cards" value="8" min="2" max="50">
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; margin: 10px 0;">
+                <label>Nº de cartas (Par entre 4 y 10):</label>
+                <input type="number" id="num-cards" value="4" min="4" max="10">
                 <br>
-                <div id="record-display">Selecciona un número...</div>
+                <div id="record-display" style="color: #f39c12; font-weight: bold; margin-top:5px"></div>
             </div>
-            <br>
-            <button id="btn-play">JUGAR</button>
-            <button id="btn-logout" class="cancel">LOGOUT</button>
+
+            <button id="btn-play">INICIAR PARTIDA</button>
+            <button id="btn-logout" class="cancel">Cerrar Sesión</button>
         </div>
 
         <div id="screen-game" class="hidden">
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 20px;">
-                <button id="btn-back-menu" class="cancel">⬅ Volver al Menú</button>
-                <h3>Intentos: <span id="attempts">0</span></h3>
+            <div class="info-panel">
+                <span>⏱ Tiempo: <b id="timer">0</b>s</span>
+                <span>🔄 Intentos: <b id="attempts">0</b></span>
             </div>
 
             <div id="game-board"></div>
+            <br>
+            <button id="btn-back-menu" class="cancel">Abandonar Partida</button>
         </div>
     </div>
 
     <script>
         // ESTADO GLOBAL
         let currentUser = null;
-        let gameState = { flipped: [], matched: 0, totalPairs: 0, attempts: 0, locked: false };
+        let timerInterval = null;
+        let gameState = { flipped: [], matched: 0, totalPairs: 0, attempts: 0, locked: false, time: 0 };
 
-        // DOM
+        // Elementos DOM
         const screens = {
             login: document.getElementById('screen-login'),
             menu: document.getElementById('screen-menu'),
@@ -96,13 +85,28 @@
         const recordDisplay = document.getElementById('record-display');
         const numCardsInput = document.getElementById('num-cards');
 
-        // --- 1. LOGIN ---
+        // --- 1. COMPROBAR SESSION STORAGE AL CARGAR ---
+        // Esto cumple: "mostrar redirección al registro si no estamos registrados"
+        window.onload = () => {
+            const storedUser = sessionStorage.getItem('pokeUser');
+            if (storedUser) {
+                // Si hay usuario guardado, vamos directo al menú (Opcional, pero mejor dejar que se loguee para la demo)
+                // Para la demo, mejor limpiamos para que veas el proceso:
+                // sessionStorage.clear();
+                console.log("Usuario en SessionStorage:", JSON.parse(storedUser));
+            } else {
+                showScreen('login'); // Si no hay usuario, forzamos login
+            }
+        };
+
+        // --- 2. LOGIN / REGISTRO ---
         document.getElementById('btn-login').addEventListener('click', async () => {
             const name = document.getElementById('login-name').value;
             const email = document.getElementById('login-email').value;
             if(!name || !email) return alert("Faltan datos");
 
             try {
+                // Petición al Servidor (Simulando Firebase)
                 const res = await fetch('/users', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
@@ -110,64 +114,66 @@
                 });
                 currentUser = await res.json();
 
-                // Mostrar menú
+                // GUARDAR EN SESSION STORAGE (Requisito)
+                sessionStorage.setItem('pokeUser', JSON.stringify(currentUser));
+
+                // Cambio de pantalla
                 document.getElementById('welcome-msg').innerText = `Hola, ${currentUser.name}`;
+                updateRecordDisplay();
                 showScreen('menu');
-                updateRecordDisplay(); // Mostrar récord inicial
-            } catch(e) { alert("Error de conexión"); }
+
+            } catch(e) { alert("Error: El servidor no responde."); }
         });
 
-        // --- 2. MENU Y VALIDACIONES ---
-        document.getElementById('btn-logout').addEventListener('click', () => location.reload());
+        // --- 3. LOGICA MENÚ ---
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            sessionStorage.removeItem('pokeUser');
+            location.reload();
+        });
 
-        // Actualizar mensaje de récord cuando cambias el número
         numCardsInput.addEventListener('input', updateRecordDisplay);
 
         function updateRecordDisplay() {
             const num = parseInt(numCardsInput.value) || 0;
             const record = currentUser.records[num];
-
-            if (record) {
-                recordDisplay.innerText = `🏆 Tu récord con ${num} cartas: ${record} intentos`;
-            } else {
-                recordDisplay.innerText = `💤 Aún no hay récord para ${num} cartas`;
-            }
+            recordDisplay.innerText = record ? `🏆 Récord: ${record} intentos` : `💤 Sin récord`;
         }
 
         document.getElementById('btn-play').addEventListener('click', () => {
             const num = parseInt(numCardsInput.value);
 
-            // VALIDACIÓN: Impar
-            if (num % 2 !== 0) {
-                alert("⛔ ¡Error! El número de cartas debe ser PAR para poder hacer parejas.");
-                return;
-            }
-            // VALIDACIÓN: Mínimo
-            if (num < 2) {
-                alert("Mínimo 2 cartas.");
-                return;
-            }
+            // Requisito: Validar Impar
+            if (num % 2 !== 0) return alert("⚠️ Error: El número debe ser PARELL (Par).");
+            if (num < 4 || num > 10) return alert("⚠️ Elige entre 4 y 10 cartas.");
 
             startGame(num);
         });
 
-        // --- 3. JUEGO ---
+        // --- 4. MOTOR DE JUEGO ---
         document.getElementById('btn-back-menu').addEventListener('click', () => {
-            // Al salir, actualizamos el record display por si acaso y volvemos
+            clearInterval(timerInterval); // Parar reloj
             updateRecordDisplay();
             showScreen('menu');
         });
 
         function startGame(numCards) {
+            // Reiniciar estado
+            clearInterval(timerInterval); // Importante: Limpiar cronómetro anterior
             showScreen('game');
             const board = document.getElementById('game-board');
             board.innerHTML = '';
 
-            // Reset estado
-            gameState = { flipped: [], matched: 0, totalPairs: numCards/2, attempts: 0, locked: false };
+            gameState = { flipped: [], matched: 0, totalPairs: numCards/2, attempts: 0, locked: false, time: 0 };
             document.getElementById('attempts').innerText = '0';
+            document.getElementById('timer').innerText = '0';
 
-            // Generar Parejas
+            // Iniciar Cronómetro (Requisito: Temporitzador)
+            timerInterval = setInterval(() => {
+                gameState.time++;
+                document.getElementById('timer').innerText = gameState.time;
+            }, 1000);
+
+            // Generar Cartas
             let cards = [];
             for(let i=0; i<gameState.totalPairs; i++) {
                 const id = Math.floor(Math.random() * 151) + 1;
@@ -175,30 +181,29 @@
             }
             cards.sort(() => Math.random() - 0.5);
 
-            // --- SIMETRÍA VISUAL ---
-            // Calculamos columnas para que quede lo más cuadrado posible
+            // Grid dinámico
             const cols = Math.ceil(Math.sqrt(numCards));
             board.style.gridTemplateColumns = `repeat(${cols}, auto)`;
 
-            // Dibujar cartas
             cards.forEach(id => {
                 const card = document.createElement('div');
                 card.className = 'card';
                 card.innerHTML = `<img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png">`;
-
                 card.addEventListener('click', () => handleCardClick(card, id, numCards));
                 board.appendChild(card);
             });
         }
 
         function handleCardClick(card, id, numCards) {
-            if (gameState.locked || card.classList.contains('flipped')) return;
+            // Requisito: "Clicar a 3 cartas seguidas y asegurar que no se gira la 3a"
+            // La variable 'locked' y la longitud de 'flipped' previenen esto.
+            if (gameState.locked || card.classList.contains('flipped') || gameState.flipped.length >= 2) return;
 
             card.classList.add('flipped');
             gameState.flipped.push({ card, id });
 
             if (gameState.flipped.length === 2) {
-                gameState.locked = true;
+                gameState.locked = true; // Bloqueamos el tablero
                 gameState.attempts++;
                 document.getElementById('attempts').innerText = gameState.attempts;
                 checkMatch(numCards);
@@ -209,48 +214,42 @@
             const [c1, c2] = gameState.flipped;
 
             if (c1.id === c2.id) {
-                // Acierto
                 gameState.matched++;
                 gameState.flipped = [];
-                gameState.locked = false;
+                gameState.locked = false; // Desbloqueamos
 
-                if (gameState.matched === gameState.totalPairs) {
-                    setTimeout(() => finishGame(numCards), 500);
-                }
+                if (gameState.matched === gameState.totalPairs) finishGame(numCards);
             } else {
-                // Fallo
                 setTimeout(() => {
                     c1.card.classList.remove('flipped');
                     c2.card.classList.remove('flipped');
                     gameState.flipped = [];
-                    gameState.locked = false;
+                    gameState.locked = false; // Desbloqueamos tras 1 segundo
                 }, 1000);
             }
         }
 
         async function finishGame(numCards) {
-            alert(`¡Victoria en ${gameState.attempts} intentos!`);
+            clearInterval(timerInterval); // Parar reloj
+            alert(`¡Partida terminada!\nTiempo: ${gameState.time}s\nIntentos: ${gameState.attempts}`);
 
-            // Guardar récord en el servidor
             try {
+                // Guardar en Backend
                 const res = await fetch(`/users/${currentUser.id}/score`, {
                     method: 'PUT',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ numCards: numCards, attempts: gameState.attempts })
+                    body: JSON.stringify({ numCards, attempts: gameState.attempts })
                 });
-
                 if (res.ok) {
-                    // Actualizamos nuestro usuario local con la respuesta del servidor (que trae los récords actualizados)
-                    currentUser = await res.json();
-                    alert("✅ Puntuación guardada/actualizada.");
+                    currentUser = await res.json(); // Actualizar usuario local
+                    sessionStorage.setItem('pokeUser', JSON.stringify(currentUser)); // Actualizar SessionStorage
                 }
             } catch(e) { console.error(e); }
 
-            updateRecordDisplay();
             showScreen('menu');
+            updateRecordDisplay();
         }
 
-        // Utilidad para cambiar pantallas
         function showScreen(name) {
             Object.values(screens).forEach(s => s.classList.add('hidden'));
             screens[name].classList.remove('hidden');
