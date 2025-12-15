@@ -3,25 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PokeMemory Final</title>
+    <title>PokeMemory Firebase</title>
     <style>
         body { font-family: 'Segoe UI', sans-serif; background-color: #2c3e50; color: white; text-align: center; padding: 20px; }
         .hidden { display: none !important; }
         .container { background-color: #34495e; max-width: 800px; margin: 0 auto; padding: 20px; border-radius: 15px; }
+
         input, button { padding: 10px; margin: 5px; border-radius: 5px; border: none; font-size: 16px; }
         button { cursor: pointer; background-color: #27ae60; color: white; font-weight: bold; }
         button:hover { transform: scale(1.05); }
         button.cancel { background-color: #c0392b; }
         input { color: #333; }
+
+        /* TABLERO DE JUEGO */
         #game-board { display: grid; gap: 10px; margin-top: 20px; justify-content: center; }
+
         .card {
             background-color: #f1c40f; width: 90px; height: 120px; border-radius: 8px;
             cursor: pointer; display: flex; align-items: center; justify-content: center;
             border: 3px solid #fff; transition: transform 0.2s;
         }
+
         .card.flipped { background-color: white; cursor: default; transform: rotateY(180deg); }
         .card img { width: 85%; height: 85%; object-fit: contain; display: none; }
         .card.flipped img { display: block; }
+
         .info-panel { display: flex; justify-content: space-around; font-size: 1.2rem; margin-bottom: 10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 10px;}
         .record-box { background-color: #f39c12; color: #2c3e50; padding: 10px; border-radius: 5px; margin-top: 10px; font-weight: bold; }
     </style>
@@ -29,90 +35,176 @@
 <body>
 
     <div class="container">
-        <h1>🎴 PokeMemory</h1>
+        <h1>🎴 PokeMemory (Firebase)</h1>
 
         <div id="screen-login">
-            <h3>Registro</h3>
-            <input type="text" id="login-name" placeholder="Usuario">
-            <input type="email" id="login-email" placeholder="Email">
+            <h3>Registro de Usuario</h3>
+            <input type="text" id="login-name" placeholder="Tu Nombre">
+            <input type="email" id="login-email" placeholder="Tu Email">
             <br><br>
-            <button id="btn-login">Entrar</button>
+            <button id="btn-login">Entrar / Registrar</button>
         </div>
 
         <div id="screen-menu" class="hidden">
             <h2 id="welcome-msg"></h2>
-            <div style="background: rgba(0,0,0,0.2); padding: 15px;">
-                <label>Cartas (Par 4-10):</label>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; margin: 10px 0;">
+                <label>Número de cartas (Par entre 4 y 10):</label>
                 <input type="number" id="num-cards" value="4" min="4" max="10">
                 <br>
-                <div id="record-display" class="record-box">Cargando récord...</div>
+                <div id="record-display" class="record-box">Cargando datos...</div>
             </div>
-            <br>
-            <button id="btn-play">JUGAR</button>
+
+            <button id="btn-play">JUGAR PARTIDA</button>
             <button id="btn-logout" class="cancel">Salir</button>
         </div>
 
         <div id="screen-game" class="hidden">
             <div class="info-panel">
-                <span>⏱ <b id="timer">0</b>s</span>
-                <span>🔄 <b id="attempts">0</b> intentos</span>
+                <span>⏱ Tiempo: <b id="timer">0</b>s</span>
+                <span>🔄 Intentos: <b id="attempts">0</b></span>
             </div>
+
             <div id="game-board"></div>
             <br>
-            <button id="btn-back-menu" class="cancel">Abandonar</button>
+            <button id="btn-back-menu" class="cancel">Abandonar Partida</button>
         </div>
     </div>
 
-    <script>
-        let currentUser = null;
+    <script type="module">
+        // Importamos Firebase desde Internet (CDN)
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, query, where, updateDoc, doc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // --- TUS CLAVES DE FIREBASE ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBwm7vqgq4O0PE1smsSegjw4wLTzhZrkzA",
+            authDomain: "pokememory-5f574.firebaseapp.com",
+            projectId: "pokememory-5f574",
+            storageBucket: "pokememory-5f574.firebasestorage.app",
+            messagingSenderId: "296775621722",
+            appId: "1:296775621722:web:c2a70d67bd787817868c63",
+            measurementId: "G-FHD9CPCRJW"
+        };
+
+        // Iniciar Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Variables del Juego
+        let currentUserDocId = null;
+        let currentUserData = null;
         let timerInterval = null;
         let gameState = { flipped: [], matched: 0, totalPairs: 0, attempts: 0, locked: false, time: 0 };
 
-        const screens = { login: document.getElementById('screen-login'), menu: document.getElementById('screen-menu'), game: document.getElementById('screen-game') };
+        // Elementos de pantalla
+        const screens = {
+            login: document.getElementById('screen-login'),
+            menu: document.getElementById('screen-menu'),
+            game: document.getElementById('screen-game')
+        };
         const recordDisplay = document.getElementById('record-display');
         const numCardsInput = document.getElementById('num-cards');
 
-        // Login
+        // --- 1. COMPROBAR SI YA ESTAMOS LOGUEADOS (SessionStorage) ---
+        window.onload = () => {
+            const stored = sessionStorage.getItem('pokeUserFirebase');
+            if (stored) {
+                const data = JSON.parse(stored);
+                currentUserDocId = data.docId;
+                currentUserData = data.userData;
+                refreshUserData().then(() => goToMenu());
+            } else {
+                showScreen('login');
+            }
+        };
+
+        // --- 2. LOGIN / REGISTRO EN FIREBASE ---
         document.getElementById('btn-login').addEventListener('click', async () => {
             const name = document.getElementById('login-name').value;
             const email = document.getElementById('login-email').value;
-            if(!name || !email) return alert("Faltan datos");
+
+            if(!name || !email) return alert("Por favor, rellena nombre y email.");
 
             try {
-                const res = await fetch('/users', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ name, email })
-                });
-                currentUser = await res.json();
-                document.getElementById('welcome-msg').innerText = `Hola, ${currentUser.name}`;
-                updateRecordDisplay();
-                showScreen('menu');
-            } catch(e) { alert("Error servidor"); }
+                // Buscamos si el email ya existe en la colección "users"
+                const usersRef = collection(db, "users");
+                const q = query(usersRef, where("email", "==", email));
+                const querySnapshot = await getDocs(q);
+
+                if (!querySnapshot.empty) {
+                    // SI EXISTE: Recuperamos sus datos
+                    const docSnap = querySnapshot.docs[0];
+                    currentUserDocId = docSnap.id;
+                    currentUserData = docSnap.data();
+
+                    // Actualizamos el nombre si lo ha cambiado
+                    await updateDoc(doc(db, "users", currentUserDocId), { name: name });
+                    currentUserData.name = name;
+                } else {
+                    // NO EXISTE: Creamos uno nuevo
+                    const newUser = {
+                        name: name,
+                        email: email,
+                        records: {}
+                    };
+                    const docRef = await addDoc(usersRef, newUser);
+                    currentUserDocId = docRef.id;
+                    currentUserData = newUser;
+                }
+
+                sessionStorage.setItem('pokeUserFirebase', JSON.stringify({ docId: currentUserDocId, userData: currentUserData }));
+                goToMenu();
+
+            } catch (e) {
+                console.error(e);
+                alert("Error conectando a Firebase. ¿Has habilitado 'Firestore Database' en modo prueba?");
+            }
         });
 
-        // Mostrar Récord con Tiempo
+        function goToMenu() {
+            document.getElementById('welcome-msg').innerText = `Hola, ${currentUserData.name}`;
+            updateRecordDisplay();
+            showScreen('menu');
+        }
+
+        async function refreshUserData() {
+            if(!currentUserDocId) return;
+        }
+
+        // --- 3. MOSTRAR RÉCORDS ---
         numCardsInput.addEventListener('input', updateRecordDisplay);
+
         function updateRecordDisplay() {
             const num = parseInt(numCardsInput.value) || 0;
-            const record = currentUser.records[num];
+            const record = currentUserData.records ? currentUserData.records[num] : null;
 
             if (record) {
-                // AQUÍ ESTÁ EL CAMBIO VISUAL
                 recordDisplay.innerHTML = `🏆 Récord: ${record.attempts} intentos en ${record.time}s`;
             } else {
                 recordDisplay.innerText = `💤 Sin récord para ${num} cartas`;
             }
         }
 
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            sessionStorage.removeItem('pokeUserFirebase');
+            location.reload();
+        });
+
+        // --- 4. LÓGICA DE JUEGO (REGLAS Y VALIDACIONES) ---
         document.getElementById('btn-play').addEventListener('click', () => {
             const num = parseInt(numCardsInput.value);
-            if (num % 2 !== 0 || num < 4 || num > 10) return alert("Número par entre 4 y 10.");
+
+            if (num % 2 !== 0) return alert("⚠️ Error: El número de cartas debe ser PAR.");
+            if (num < 4 || num > 10) return alert("⚠️ Elige entre 4 y 10 cartas.");
+
             startGame(num);
         });
 
-        document.getElementById('btn-logout').addEventListener('click', () => location.reload());
-        document.getElementById('btn-back-menu').addEventListener('click', () => { clearInterval(timerInterval); showScreen('menu'); });
+        document.getElementById('btn-back-menu').addEventListener('click', () => {
+            clearInterval(timerInterval);
+            showScreen('menu');
+        });
 
         function startGame(numCards) {
             clearInterval(timerInterval);
@@ -142,6 +234,7 @@
                 const card = document.createElement('div');
                 card.className = 'card';
                 card.innerHTML = `<img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png">`;
+
                 card.addEventListener('click', () => handleCardClick(card, id, numCards));
                 board.appendChild(card);
             });
@@ -149,6 +242,7 @@
 
         function handleCardClick(card, id, numCards) {
             if (gameState.locked || card.classList.contains('flipped') || gameState.flipped.length >= 2) return;
+
             card.classList.add('flipped');
             gameState.flipped.push({ card, id });
 
@@ -162,10 +256,12 @@
 
         function checkMatch(numCards) {
             const [c1, c2] = gameState.flipped;
+
             if (c1.id === c2.id) {
                 gameState.matched++;
                 gameState.flipped = [];
                 gameState.locked = false;
+
                 if (gameState.matched === gameState.totalPairs) finishGame(numCards);
             } else {
                 setTimeout(() => {
@@ -177,25 +273,41 @@
             }
         }
 
+        // --- 5. FIN DE JUEGO Y GUARDADO EN FIREBASE ---
         async function finishGame(numCards) {
             clearInterval(timerInterval);
-            alert(`¡Terminado!\nIntentos: ${gameState.attempts}\nTiempo: ${gameState.time}s`);
+            alert(`¡Partida terminada!\nTiempo: ${gameState.time}s\nIntentos: ${gameState.attempts}`);
 
             try {
-                // ENVIAMOS INTENTOS Y TIEMPO AL SERVIDOR
-                const res = await fetch(`/users/${currentUser.id}/score`, {
-                    method: 'PUT',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        numCards: numCards,
+                const currentRecord = currentUserData.records[numCards];
+                let isBest = false;
+
+                if (!currentRecord) isBest = true;
+                else if (gameState.attempts < currentRecord.attempts) isBest = true;
+                else if (gameState.attempts === currentRecord.attempts && gameState.time < currentRecord.time) isBest = true;
+
+                if (isBest) {
+                    currentUserData.records[numCards] = {
                         attempts: gameState.attempts,
-                        time: gameState.time // <--- Nuevo dato
-                    })
-                });
-                if (res.ok) {
-                    currentUser = await res.json();
+                        time: gameState.time
+                    };
+
+                    const userRef = doc(db, "users", currentUserDocId);
+                    await updateDoc(userRef, {
+                        records: currentUserData.records
+                    });
+
+                    alert("✅ ¡Nuevo récord guardado en la nube (Firebase)!");
+                } else {
+                    alert("No has superado tu récord anterior.");
                 }
-            } catch(e) { console.error(e); }
+
+                sessionStorage.setItem('pokeUserFirebase', JSON.stringify({ docId: currentUserDocId, userData: currentUserData }));
+
+            } catch (e) {
+                console.error("Error guardando:", e);
+                alert("Error al guardar. Revisa la consola.");
+            }
 
             showScreen('menu');
             updateRecordDisplay();
