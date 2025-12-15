@@ -13,12 +13,12 @@ export class UserController {
         res.status(200).json(user);
     }
 
-    // Nuevo: PUT /users/:id/score
     updateScore = (req: Request, res: Response) => {
         const id = Number(req.params.id);
-        const { numCards, attempts } = req.body;
+        // Extraemos 'time' del cuerpo de la petición
+        const { numCards, attempts, time } = req.body;
 
-        const updatedUser = this.service.updateScore(id, numCards, attempts);
+        const updatedUser = this.service.updateScore(id, numCards, attempts, time);
 
         if (updatedUser) {
             res.json(updatedUser);
