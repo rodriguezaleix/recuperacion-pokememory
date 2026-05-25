@@ -16,7 +16,7 @@ Todo el flujo lógico de la aplicación, el montaje de la estructura y la integr
 
 ### Video Demostración
 
-📹 **Enlace al video**: [Pega el enlace de tu vídeo subido a YouTube/Drive aquí]
+📹 **Enlace al video**: [Enlace a Google Drive](https://drive.google.com/file/d/1L7fCOzERpC9uy_tf1t7LFV8krGXzz9yL/view?usp=sharing)
 
 **Contenido del video**:
 
