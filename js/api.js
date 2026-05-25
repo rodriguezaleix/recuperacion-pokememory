@@ -117,3 +117,4 @@ export async function fetchPokemonImage(id) {
     return null;
   }
 }
+// Helper for API handling
