@@ -73,3 +73,4 @@ export function renderRanking(rankings, newRecordId = null) {
     }
   }
 }
+// UI rendering logic
