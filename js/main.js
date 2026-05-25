@@ -100,3 +100,4 @@ gameForm.addEventListener('submit', (e) => {
 
 // Run init on load
 init();
+// App initialization
