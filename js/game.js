@@ -147,3 +147,4 @@ async function handleWin() {
   const rankings = await getRankings();
   renderRanking(rankings, newId);
 }
+// Core game loop
